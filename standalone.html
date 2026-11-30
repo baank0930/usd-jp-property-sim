@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ドル建て投資家の日本不動産シミュレーター</title>
+<style>
+  :root{
+    --bg:#FFF1E5; --card:#FFFFFF; --card2:#F2DFCE; --line:#CCC1B7;
+    --tx:#33302E; --sub:#66605C; --accent:#0D7680;
+    --good:#0D7680; --bad:#990F3D; --rent:#0F5499; --fx:#A9761C;
+    color-scheme: light;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--tx);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;
+    font-size:14px; line-height:1.6; padding:20px 14px 60px;
+  }
+  .wrap{max-width:1080px; margin:0 auto;}
+  header{border-bottom:1px solid var(--tx); padding-bottom:14px;}
+  h1{font-size:22px; font-weight:700; letter-spacing:.02em;}
+  h1 .dollar{color:var(--accent);}
+  .subtitle{color:var(--sub); font-size:12.5px; margin-top:4px;}
+  .badge{
+    display:inline-block; margin-top:8px; padding:3px 10px; border-radius:999px;
+    background:rgba(13,118,128,.08); border:1px solid rgba(13,118,128,.45);
+    color:var(--accent); font-size:11.5px;
+  }
+  .grid{display:grid; gap:14px;}
+  .grid.in{grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); margin-top:18px;}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px;
+  }
+  .card h2{font-size:13px; font-weight:700; color:var(--accent); letter-spacing:.06em; margin-bottom:10px;
+    display:flex; align-items:center; gap:8px;}
+  .card h2 .step{
+    width:20px; height:20px; border-radius:6px; background:rgba(13,118,128,.12);
+    display:inline-flex; align-items:center; justify-content:center; font-size:11px;
+  }
+  label{display:block; font-size:12px; color:var(--sub); margin:10px 0 4px;}
+  .row2{display:flex; gap:10px;}
+  .row2>*{flex:1; min-width:0;}
+  input[type=date], input[type=number], select{
+    width:100%; background:var(--card2); border:1px solid var(--line); color:var(--tx);
+    border-radius:9px; padding:8px 10px; font-size:14px; font-family:inherit;
+    font-variant-numeric:tabular-nums;
+  }
+  input[type=number]:focus, input[type=date]:focus, select:focus{outline:1px solid var(--accent);}
+  input[type=range]{width:100%; accent-color:var(--accent); margin-top:6px; cursor:pointer;}
+  input[type=checkbox]{accent-color:var(--accent); transform:scale(1.15); margin-right:6px;}
+  .unit{position:relative;}
+  .unit::after{content:attr(data-unit); position:absolute; right:10px; top:50%; transform:translateY(-50%);
+    color:var(--sub); font-size:12px; pointer-events:none;}
+  .unit input{padding-right:44px;}
+  .mini{font-size:11.5px; color:var(--sub);}
+  .val{color:var(--tx); font-variant-numeric:tabular-nums;}
+  button{
+    background:rgba(13,118,128,.06); border:1px solid rgba(13,118,128,.5); color:var(--accent);
+    border-radius:8px; padding:5px 12px; font-size:12px; cursor:pointer; font-family:inherit;
+  }
+  button:hover{background:rgba(13,118,128,.16);}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
+  .chips button{padding:3px 9px; font-size:11.5px;}
+  .ratebox{
+    margin-top:10px; padding:9px 12px; border-radius:9px; background:var(--card2);
+    border:1px dashed var(--line); font-size:12.5px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  }
+  .ratebox .big{font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .hidden{display:none !important;}
+  .warnbox{
+    margin-top:14px; padding:10px 14px; border-radius:10px; font-size:12.5px;
+    background:rgba(153,15,61,.06); border:1px solid rgba(153,15,61,.4); color:var(--bad);
+  }
+  .warnbox:empty{display:none;}
+
+  /* hero */
+  .hero{margin-top:18px; text-align:center; position:relative; overflow:hidden;}
+  .hero .cap{font-size:12px; color:var(--sub); letter-spacing:.12em;}
+  .hero .pl{font-size:46px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15; margin:2px 0;}
+  .hero .pl.good{color:var(--good);} .hero .pl.bad{color:var(--bad);} .hero .pl.zero{color:var(--tx);}
+  .hero .sub{font-size:13px; color:var(--sub);}
+  .stats{display:flex; justify-content:center; gap:26px; flex-wrap:wrap; margin-top:14px; padding-top:12px;
+    border-top:1px solid var(--line);}
+  .stat .k{font-size:11px; color:var(--sub);}
+  .stat .v{font-size:18px; font-weight:700; font-variant-numeric:tabular-nums;}
+
+  /* compare */
+  .grid.cmp{grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); margin-top:14px;}
+  .cmp .card h3, .becard h3{font-size:12px; color:var(--sub); font-weight:600; margin-bottom:6px;}
+  .cmp .num, .becard .num{font-size:26px; font-weight:800; font-variant-numeric:tabular-nums;}
+  .cmp .num.good, .becard .num.good{color:var(--good);} .cmp .num.bad, .becard .num.bad{color:var(--bad);}
+  .cmp .mini, .becard .mini{margin-top:4px;}
+  .becard{background:var(--card2); border-radius:10px; padding:12px 16px;}
+
+  /* breakdown */
+  .bd{margin-top:14px;}
+  .bdrow{display:flex; align-items:center; gap:10px; margin-top:8px;}
+  .bdrow .name{width:130px; font-size:12.5px; color:var(--sub); flex-shrink:0;}
+  .bdrow .amt{width:170px; text-align:right; font-variant-numeric:tabular-nums; font-size:13px; flex-shrink:0;}
+  .bdtrack{flex:1; height:16px; background:rgba(51,48,46,.07); border-radius:8px; position:relative; overflow:hidden;}
+  .seg{position:absolute; top:0; height:100%;}
+  .axis{position:absolute; top:-3px; bottom:-3px; width:1px; background:#8C8577;}
+
+  /* table */
+  table{width:100%; border-collapse:collapse; margin-top:6px; font-variant-numeric:tabular-nums;}
+  th{font-size:11px; color:var(--sub); text-align:right; padding:6px 8px; font-weight:600; border-bottom:1px solid var(--tx);}
+  th:first-child, td:first-child{text-align:left;}
+  td{padding:7px 8px; font-size:13px; text-align:right; border-bottom:1px solid #E7DCCE;}
+  td.lbl{color:var(--sub); font-size:12.5px;}
+  td .note{display:block; font-size:10.5px; color:#8C8577; font-weight:400;}
+  .pos{color:var(--good);} .neg{color:var(--bad);}
+
+  .chart{margin-top:14px;}
+  .chart svg{width:100%; height:auto; display:block;}
+
+  table.heat td, table.heat th{padding:5px 6px; font-size:11.5px; text-align:center; border:none;}
+  table.heat th{color:var(--sub); font-weight:600;}
+  table.heat td.cell{border-radius:6px; font-variant-numeric:tabular-nums; font-weight:600;}
+  table.heat td.corner{background:transparent; color:var(--sub); font-size:10.5px;}
+
+  footer{margin-top:26px; padding-top:14px; border-top:1px solid var(--line);}
+  footer li{color:#8C8577; font-size:11.5px; margin-top:5px; list-style:none;}
+  footer li::before{content:"· "; color:var(--accent);}
+  @media (max-width:640px){ .bdrow .name{width:92px;} .bdrow .amt{width:120px;} .hero .pl{font-size:34px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏠 <span class="dollar">ドル建て投資家</span>の日本不動産シミュレーター</h1>
+    <div class="subtitle">「円では儲かったのに、ドルでは…?」— 購入時のレートで買って、売る時のレートで換算。為替の波が損益をどう左右するかを見える化します。</div>
+    <div class="badge" id="badgeFx">為替データ: 2000-01〜2026-11 月次 (ECB参考レート) · 最新 159.5円</div>
+  </header>
+
+  <div class="grid in">
+    <!-- 購入 -->
+    <div class="card">
+      <h2><span class="step">1</span>いつ買ったか</h2>
+      <div class="row2">
+        <div>
+          <label>購入日 (2000年1月以降)</label>
+          <input type="date" id="iBuyDate" min="2000-01-01" max="2050-12-31" value="2012-06-01">
+        </div>
+        <div class="unit" data-unit="万円">
+          <label>物件価格</label>
+          <input type="number" id="iBuyPrice" value="5000" min="1" step="100">
+        </div>
+      </div>
+      <div class="ratebox">
+        <span>購入時のレート <span class="mini">(自動取得)</span></span>
+        <span class="big val" id="buyRateAuto">— 円</span>
+      </div>
+      <div style="margin-top:8px;">
+        <label style="display:flex; align-items:center; cursor:pointer;">
+          <input type="checkbox" id="iBuyOverride"> レートを手動で上書きする
+        </label>
+      </div>
+      <div id="rowBuyRateManual" class="hidden">
+        <div class="unit" data-unit="円">
+          <label>購入時レート (USD/JPY)</label>
+          <input type="number" id="iBuyRate" value="80.0" min="1" max="400" step="0.1">
+        </div>
+        <input type="range" id="sBuyRate" min="60" max="280" step="0.5" value="80">
+      </div>
+    </div>
+
+    <!-- 売却 -->
+    <div class="card">
+      <h2><span class="step">2</span>今(または未来に)売る</h2>
+      <div class="row2">
+        <div>
+          <label>売却日 <button id="btnToday" style="margin-left:6px;">今日にする</button></label>
+          <input type="date" id="iSellDate" min="2000-01-01" max="2050-12-31">
+        </div>
+        <div class="unit" data-unit="万円">
+          <label>売却価格</label>
+          <input type="number" id="iSalePrice" value="6500" min="0" step="100">
+        </div>
+      </div>
+      <input type="range" id="sSalePrice" min="0" max="15000" step="50" value="6500">
+      <div class="mini" style="display:flex; justify-content:space-between;"><span id="sSaleMin">0万</span><span id="sSaleMax">1億5,000万</span></div>
+
+      <label style="margin-top:14px;">売却時の為替 (USD/JPY)</label>
+      <select id="iFxMode">
+        <option value="auto">自動 (データ / ライブレート)</option>
+        <option value="manual">手動で設定</option>
+      </select>
+      <div id="rowFxAuto" class="ratebox">
+        <span id="fxAutoSrc">—</span>
+        <span class="big val" id="fxAutoVal">— 円</span>
+      </div>
+      <div id="rowFxManual" class="hidden">
+        <div class="unit" data-unit="円">
+          <label>想定レート</label>
+          <input type="number" id="iSaleRate" value="160" min="1" max="400" step="0.5">
+        </div>
+        <input type="range" id="sSaleRate" min="60" max="280" step="0.5" value="160">
+        <div class="chips" id="fxChips"></div>
+        <div class="mini" style="margin-top:4px;">スライダー 60〜280円 · 予想を直接入力もOK</div>
+      </div>
+    </div>
+
+    <!-- 家賃・経費 -->
+    <div class="card">
+      <h2><span class="step">3</span>家賃収入と経費</h2>
+      <div class="row2">
+        <div class="unit" data-unit="万円">
+          <label>年間家賃収入 (グロス)</label>
+          <input type="number" id="iRent" value="280" min="0" step="10">
+        </div>
+        <div class="unit" data-unit="%">
+          <label>購入諸費用</label>
+          <input type="number" id="iCostPct" value="7" min="0" max="30" step="0.5">
+        </div>
+      </div>
+      <div class="mini" style="margin-top:8px;">
+        家賃は毎月 <span class="val" id="rentMonthly">—</span> を想定し、<b>受取月のレート</b>でドル換算します。<br>
+        購入諸費用は仲介手数料・登記・不動産取得税等の合計目安です。
+      </div>
+      <div class="ratebox" style="margin-top:10px;">
+        <span>保有期間</span>
+        <span class="big val" id="holdLen">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="warnbox" id="warnBox"></div>
+
+  <!-- 結果ヒーロー -->
+  <div class="card hero">
+    <div class="cap">RESULT — 結局ドルでいくら儲かった?</div>
+    <div class="pl zero" id="heroPl">$0</div>
+    <div class="sub" id="heroPlPct">—</div>
+    <div class="stats">
+      <div class="stat"><div class="k">IRR (ドル建て・年率)</div><div class="v" id="heroIrrUsd">—</div></div>
+      <div class="stat"><div class="k">IRR (円建て・年率)</div><div class="v" id="heroIrrJpy">—</div></div>
+      <div class="stat"><div class="k">累計家賃 (ドル)</div><div class="v" id="heroRent">—</div></div>
+      <div class="stat"><div class="k">投資総額 (ドル)</div><div class="v" id="heroInvest">—</div></div>
+    </div>
+  </div>
+
+  <div class="grid cmp">
+    <div class="card">
+      <h3>🇺🇸 ドル建ての損益</h3>
+      <div class="num" id="cmpUsd">—</div>
+      <div class="mini" id="cmpUsdSub">—</div>
+    </div>
+    <div class="card">
+      <h3>🇯🇵 円建ての損益 (参考)</h3>
+      <div class="num" id="cmpJpy">—</div>
+      <div class="mini" id="cmpJpySub">—</div>
+    </div>
+  </div>
+
+  <!-- 内訳 -->
+  <div class="card bd">
+    <h2><span class="step">≡</span>ドル損益の内訳 <span class="mini">(為替 / 価格 / 家賃 に分解・参考値)</span></h2>
+    <div id="bdRows"></div>
+  </div>
+
+  <!-- 明細 -->
+  <div class="card" style="margin-top:14px;">
+    <h2><span class="step">≡</span>明細</h2>
+    <table>
+      <thead><tr><th>項目</th><th>円 (JPY)</th><th>ドル (USD)</th></tr></thead>
+      <tbody id="tblBody"></tbody>
+    </table>
+  </div>
+
+  <!-- チャート -->
+  <div class="card chart">
+    <h2><span class="step">📈</span>USD/JPY と購入・売却ポイント</h2>
+    <div id="chartBox"></div>
+    <div class="mini" style="margin-top:6px;">線 = 月平均レート (2000年〜)。マーカーは購入日・売却日(未来の場合は最右端に破線表示)。</div>
+  </div>
+
+  <!-- ブレークイーブン -->
+  <div class="card" style="margin-top:14px;">
+    <h2><span class="step">⚖</span>ブレークイーブン分析 — 将来の為替×価格の損益分岐点 <span class="mini">(簡素推測)</span></h2>
+    <div class="row2" style="align-items:flex-end;">
+      <div>
+        <label>売却予定日 (未来を推奨) <button id="btnBeFollow" style="margin-left:6px;">↺ 上の売却日に合わせる</button></label>
+        <input type="date" id="iBeDate" min="2000-02-01" max="2050-12-31">
+      </div>
+      <div style="flex:2;">
+        <label>使用する条件 (上の入力を引継ぎ)</label>
+        <div class="mini" style="padding:8px 0;">
+          年家賃 <span class="val" id="beRentNote">—</span> ・ 購入諸費用 <span class="val" id="beCostNote">—</span> ・
+          保有 <span class="val" id="beHoldNote">—</span><br>
+          過去分の家賃は実績レートで確定済み。未来分はその時点の想定レートで換算します。
+        </div>
+      </div>
+    </div>
+    <div class="grid cmp" style="margin-top:8px;">
+      <div class="becard">
+        <h3>損益分岐レート (売却価格は現在入力のまま)</h3>
+        <div class="num" id="beRateVal">—</div>
+        <div class="mini" id="beRateSub">—</div>
+      </div>
+      <div class="becard">
+        <h3>損益分岐売却価格 (レートは現在入力のまま)</h3>
+        <div class="num" id="bePriceVal">—</div>
+        <div class="mini" id="bePriceSub">—</div>
+      </div>
+    </div>
+    <div id="beChartBox" class="chart"></div>
+    <div class="mini" style="margin-top:6px;">
+      黒線 = ドル損益ゼロの組合せ。<span style="color:var(--good);">■ ドル黒字領域 (線の下側 = 円安・高価格)</span> /
+      <span style="color:var(--bad);">■ ドル赤字領域 (線の上側 = 円高・低価格)</span>。黄色の点線は過去の実績レート範囲。
+    </div>
+    <div id="beTblBox" style="margin-top:12px;"></div>
+    <div class="mini" style="margin-top:6px;">※ 各行は「そのレートで売ればドル損益がゼロになる売却価格」。家賃・税・諸費用は現在の設定を使用。</div>
+  </div>
+
+  <!-- 感度分析 -->
+  <div class="card" style="margin-top:14px;">
+    <h2><span class="step">🔥</span>感度マトリクス: 売却為替 × 売却価格 → ドル損益率</h2>
+    <div id="heatBox"></div>
+    <div class="mini" style="margin-top:6px;">縦軸=売却時のUSD/JPY、横軸=売却価格(現在設定の±%)。色がTeal(青緑)ほどドル建てで好調、Claret(赤ワイン)ほど不調。家賃のドル換算は現在の設定で固定。</div>
+  </div>
+
+  <footer>
+    <li>為替レート: 欧州中央銀行 (ECB) 参考レート由来の月次平均を日付間で補間。起動時に Frankfurter API で最新レートを取得できれば優先使用(このプレビュー内は埋め込み値を使用)。</li>
+    <li>税・経費は簡易: 売却仲介手数料 = 代金×3%+6万円×1.1。譲渡所得税は保有5年超=20.315%、5年以下=39.63%(取得費=購入価格+諸費用、減価償却は未考慮で保守側)。購入諸費用は%入力。</li>
+    <li>家賃はグロス額(管理費・固定資産税・空室・修繕・所得税は未考慮)。月額=年額/12。</li>
+    <li>IRR は「購入時に全額支払 → 毎月家賃受取 → 売却時に手取額受領」の月次キャッシュフローを年率換算。ローン(レバレッジ)は考慮外の現金購入想定。</li>
+    <li>内訳の「為替/価格」分解は家賃除くキャピタル部門の参考値。未来の日付は想定入力であり、実際のレート・価格を保証しません。</li>
+    <li>ブレークイーブン分析は売却予定日を固定した簡素推測。過去分の家賃は実績レートで確定、未来分はその時点の想定レートで換算し、税・諸費用は現在の設定を引継ぎます。</li>
+  </footer>
+</div>
+
+<script>
+"use strict";
+//==CORE==
+const FX = [[2000,1,105.1],[2000,2,109.449],[2000,3,106.381],[2000,4,105.53],[2000,5,108.278],[2000,6,106.109],[2000,7,107.904],[2000,8,108.125],[2000,9,106.76],[2000,10,108.453],[2000,11,108.905],[2000,12,112.11],[2001,1,116.785],[2001,2,116.18],[2001,3,121.346],[2001,4,123.718],[2001,5,121.814],[2001,6,122.242],[2001,7,124.573],[2001,8,121.452],[2001,9,118.779],[2001,10,121.28],[2001,11,122.35],[2001,12,127.059],[2002,1,132.601],[2002,2,133.595],[2002,3,131.022],[2002,4,130.745],[2002,5,126.365],[2002,6,123.33],[2002,7,118.045],[2002,8,118.955],[2002,9,120.709],[2002,10,123.917],[2002,11,121.49],[2002,12,122.002],[2003,1,118.739],[2003,2,119.378],[2003,3,118.61],[2003,4,119.95],[2003,5,117.28],[2003,6,118.372],[2003,7,118.701],[2003,8,118.83],[2003,9,114.946],[2003,10,109.58],[2003,11,109.249],[2003,12,107.802],[2004,1,106.342],[2004,2,106.583],[2004,3,108.564],[2004,4,107.718],[2004,5,112.015],[2004,6,109.455],[2004,7,109.323],[2004,8,110.496],[2004,9,110.087],[2004,10,108.89],[2004,11,104.768],[2004,12,103.78],[2005,1,103.383],[2005,2,104.927],[2005,3,105.182],[2005,4,107.311],[2005,5,106.661],[2005,6,108.694],[2005,7,111.945],[2005,8,110.626],[2005,9,111.029],[2005,10,114.905],[2005,11,118.447],[2005,12,118.579],[2006,1,115.524],[2006,2,117.91],[2006,3,117.274],[2006,4,117.026],[2006,5,111.76],[2006,6,114.723],[2006,7,115.665],[2006,8,115.942],[2006,9,117.068],[2006,10,118.67],[2006,11,117.314],[2006,12,117.186],[2007,1,120.45],[2007,2,120.547],[2007,3,117.232],[2007,4,118.883],[2007,5,120.804],[2007,6,122.632],[2007,7,121.587],[2007,8,116.747],[2007,9,115.008],[2007,10,115.94],[2007,11,110.95],[2007,12,112.261],[2008,1,107.81],[2008,2,107.116],[2008,3,100.878],[2008,4,102.58],[2008,5,104.337],[2008,6,106.907],[2008,7,106.827],[2008,8,109.276],[2008,9,106.618],[2008,10,100.113],[2008,11,96.819],[2008,12,91.161],[2009,1,90.421],[2009,2,92.542],[2009,3,97.836],[2009,4,98.736],[2009,5,96.609],[2009,6,96.599],[2009,7,94.473],[2009,8,94.838],[2009,9,91.443],[2009,10,90.378],[2009,11,89.156],[2009,12,89.815],[2010,1,91.316],[2010,2,90.207],[2010,3,90.679],[2010,4,93.489],[2010,5,92.152],[2010,6,90.919],[2010,7,87.498],[2010,8,85.334],[2010,9,84.377],[2010,10,81.795],[2010,11,82.513],[2010,12,83.292],[2011,1,82.629],[2011,2,82.625],[2011,3,81.72],[2011,4,83.391],[2011,5,81.175],[2011,6,80.449],[2011,7,79.404],[2011,8,76.996],[2011,9,76.793],[2011,10,76.654],[2011,11,77.471],[2011,12,77.811],[2012,1,76.968],[2012,2,78.459],[2012,3,82.477],[2012,4,81.296],[2012,5,79.728],[2012,6,79.24],[2012,7,78.986],[2012,8,78.693],[2012,9,78.171],[2012,10,78.982],[2012,11,81.018],[2012,12,83.613],[2013,1,89.047],[2013,2,93.119],[2013,3,94.87],[2013,4,97.905],[2013,5,101.019],[2013,6,97.365],[2013,7,99.696],[2013,8,97.93],[2013,9,99.204],[2013,10,97.783],[2013,11,100.028],[2013,12,103.386],[2014,1,103.942],[2014,2,102.02],[2014,3,102.355],[2014,4,102.532],[2014,5,101.764],[2014,6,102.056],[2014,7,101.722],[2014,8,102.967],[2014,9,107.284],[2014,10,107.99],[2014,11,116.283],[2014,12,119.263],[2015,1,118.28],[2015,2,118.671],[2015,3,120.34],[2015,4,119.617],[2015,5,120.873],[2015,6,123.73],[2015,7,123.397],[2015,8,123.129],[2015,9,120.176],[2015,10,120.022],[2015,11,122.584],[2015,12,121.692],[2016,1,118.166],[2016,2,114.809],[2016,3,112.973],[2016,4,109.61],[2016,5,108.948],[2016,6,105.478],[2016,7,104.128],[2016,8,101.227],[2016,9,101.873],[2016,10,103.827],[2016,11,108.347],[2016,12,116.11],[2017,1,115.08],[2017,2,112.915],[2017,3,112.957],[2017,4,110.319],[2017,5,112.237],[2017,6,110.941],[2017,7,112.496],[2017,8,109.857],[2017,9,110.732],[2017,10,112.935],[2017,11,112.797],[2017,12,112.906],[2018,1,110.885],[2018,2,107.948],[2018,3,106.076],[2018,4,107.659],[2018,5,109.693],[2018,6,110.058],[2018,7,111.447],[2018,8,111.003],[2018,9,111.96],[2018,10,112.867],[2018,11,113.303],[2018,12,112.332],[2019,1,108.916],[2019,2,110.368],[2019,3,111.191],[2019,4,111.616],[2019,5,109.927],[2019,6,108.099],[2019,7,108.22],[2019,8,106.219],[2019,9,107.454],[2019,10,108.127],[2019,11,108.896],[2019,12,109.094],[2020,1,109.333],[2020,2,110.07],[2020,3,107.51],[2020,4,107.689],[2020,5,107.196],[2020,6,107.619],[2020,7,106.771],[2020,8,106.021],[2020,9,105.577],[2020,10,105.21],[2020,11,104.421],[2020,12,103.766],[2021,1,103.782],[2021,2,105.385],[2021,3,108.738],[2021,4,108.936],[2021,5,109.148],[2021,6,110.1],[2021,7,110.261],[2021,8,109.827],[2021,9,110.159],[2021,10,113.098],[2021,11,114.002],[2021,12,113.943],[2022,1,114.907],[2022,2,115.198],[2022,3,118.623],[2022,4,126.297],[2022,5,128.797],[2022,6,134.002],[2022,7,136.735],[2022,8,135.14],[2022,9,142.955],[2022,10,147.295],[2022,11,142.333],[2022,12,134.887],[2023,1,130.52],[2023,2,132.897],[2023,3,133.596],[2023,4,133.583],[2023,5,137.056],[2023,6,141.27],[2023,7,141.036],[2023,8,144.809],[2023,9,147.702],[2023,10,149.621],[2023,11,149.754],[2023,12,144.208],[2024,1,146.229],[2024,2,149.496],[2024,3,149.719],[2024,4,153.843],[2024,5,155.873],[2024,6,157.842],[2024,7,157.853],[2024,8,146.262],[2024,9,143.24],[2024,10,149.684],[2024,11,153.565],[2024,12,153.738],[2025,1,156.395],[2025,2,151.831],[2025,3,149.137],[2025,4,144.213],[2025,5,144.666],[2025,6,144.598],[2025,7,146.91],[2025,8,147.698],[2025,9,147.926],[2025,10,151.467],[2025,11,155.114],[2025,12,155.864],[2026,1,156.718],[2026,2,155.155],[2026,3,158.675],[2026,4,159.064],[2026,5,158.239],[2026,6,160.725],[2026,7,162.506],[2026,8,158.801],[2026,9,156.389],[2026,10,157.934],[2026,11,158.974]];            // [[年,月,月平均レート], ...] 2000-01〜
+const BASE_ABS = 2000*12;          // 2000-01 の絶対月index = 24000
+const LAST_I = FX.length - 1;
+const LAST_AVG = FX[LAST_I][2];
+const T = FX.map(p => Date.UTC(p[0], p[1]-1, 15)); // 各月15日を代表点に補間
+
+function mi(y, m){ return y*12 + (m-1) - BASE_ABS; }          // 年月 → 0始まりindex
+function ymOf(i){ return { y: 2000 + Math.floor(i/12), m: i%12 + 1 }; }
+function midAbs(i){ return T[i]; }
+
+// 日付 'YYYY-MM-DD' → 補間レート (データ範囲外は端の値)
+function fxOnDate(ds){
+  const y=+ds.slice(0,4), m=+ds.slice(5,7), d=+ds.slice(8,10);
+  const t = Date.UTC(y, m-1, d);
+  if(t <= T[0]) return FX[0][2];
+  if(t >= T[LAST_I]) return FX[LAST_I][2];
+  let i = 0;
+  while(i < LAST_I-0 && T[i+1] <= t) i++;
+  const r0=FX[i][2], r1=FX[i+1][2];
+  return r0 + (r1-r0) * (t-T[i]) / (T[i+1]-T[i]);
+}
+
+// 月ごとの家賃換算レート: i月がデータ内なら月平均、未来なら fut
+function monthlyRateAt(i, fut){ return i <= LAST_I ? FX[i][2] : fut; }
+
+// 売却仲介手数料: 代金×3%+6万円 ×1.1 (簡易)
+function brokerageJPY(salePrice){ return Math.round((salePrice*0.03 + 60000) * 1.1); }
+
+// 譲渡税: 1月1日基準の保有年数 >5年 で長期
+function holdingYears(buyDS, sellDS){
+  const by=+buyDS.slice(0,4), bm=+buyDS.slice(5,7), bd=+buyDS.slice(8,10);
+  const sy=+sellDS.slice(0,4);
+  const days = (Date.UTC(sy,0,1) - Date.UTC(by,bm-1,bd)) / 86400000;
+  return days / 365.25;
+}
+
+// メイン計算: 全パラメータ → 結果オブジェクト (純粋関数)
+function calc(p){
+  // p: {buyDS, sellDS, buyPriceJPY, salePriceJPY, buyRate, sellRate,
+  //     annualRentJPY, costPct, futureRate}
+  const buyAbs  = mi(+p.buyDS.slice(0,4), +p.buyDS.slice(5,7));
+  const sellAbs = mi(+p.sellDS.slice(0,4), +p.sellDS.slice(5,7));
+  const nMonths = sellAbs - buyAbs;
+  const costsJPY = Math.round(p.buyPriceJPY * p.costPct/100);
+  const investedJPY = p.buyPriceJPY + costsJPY;
+  const investedUSD = investedJPY / p.buyRate;
+
+  const brokJPY = brokerageJPY(p.salePriceJPY);
+  const hYears = holdingYears(p.buyDS, p.sellDS);
+  const longTerm = hYears > 5;
+  const taxRate = longTerm ? 0.20315 : 0.3963;
+  const gainJPY = p.salePriceJPY - brokJPY - investedJPY;   // 取得費=価格+諸費用(償却無視)
+  const taxJPY = Math.max(0, gainJPY) * taxRate;
+
+  const netSaleJPY = p.salePriceJPY - brokJPY - taxJPY;
+  const netSaleUSD = netSaleJPY / p.sellRate;
+
+  // 家賃: 購入月の翌月から売却月まで (nMonths回)
+  const rentM = p.annualRentJPY / 12;
+  let rentJPY = 0, rentUSD = 0;
+  for(let k=1; k<=nMonths; k++){
+    const r = monthlyRateAt(buyAbs + k, p.futureRate);
+    rentJPY += rentM;
+    rentUSD += rentM / r;
+  }
+  rentJPY = Math.round(rentJPY);
+
+  const plUSD = netSaleUSD + rentUSD - investedUSD;
+  const plJPY = netSaleJPY + rentJPY - investedJPY;
+  const plUSDPct = investedUSD > 0 ? plUSD / investedUSD * 100 : 0;
+  const plJPYPct = investedJPY > 0 ? plJPY / investedJPY * 100 : 0;
+
+  // 内訳 (参考): 為替 = 元本×(1/S−1/B)、価格 = (手取−投資額)/S
+  const fxPL    = investedJPY * (1/p.sellRate - 1/p.buyRate);
+  const pricePL = (netSaleJPY - investedJPY) / p.sellRate;
+
+  // 月次キャッシュフロー → IRR
+  const cfUSD = new Array(nMonths+1).fill(0);
+  const cfJPY = new Array(nMonths+1).fill(0);
+  cfUSD[0] = -investedUSD;  cfJPY[0] = -investedJPY;
+  for(let k=1; k<=nMonths; k++){
+    const r = monthlyRateAt(buyAbs + k, p.futureRate);
+    cfUSD[k] += rentM / r;
+    cfJPY[k] += rentM;
+  }
+  cfUSD[nMonths] += netSaleUSD;
+  cfJPY[nMonths] += netSaleJPY;
+
+  const irrUSD = irr(cfUSD), irrJPY = irr(cfJPY);
+  return {
+    nMonths, costsJPY, investedJPY, investedUSD, brokJPY, taxJPY, taxRate,
+    longTerm, hYears, gainJPY, netSaleJPY, netSaleUSD, rentJPY, rentUSD, rentM,
+    plUSD, plJPY, plUSDPct, plJPYPct, fxPL, pricePL,
+    irrUSD, irrJPY, cfUSD, cfJPY
+  };
+}
+
+// 内部利益率 (月次 → bisection)
+function irr(cf){
+  const f = r => {
+    let s = 0;
+    for(let i=0;i<cf.length;i++){
+      if(cf[i] === 0) continue;                     // 0はスキップ (0/0のNaN防止)
+      const d = Math.pow(1+r, i);
+      const t = d > 0 ? cf[i]/d : (cf[i] > 0 ? 1e300 : -1e300);
+      s += t;
+      if(!isFinite(s)) s = s > 0 ? 1e300 : -1e300;
+    }
+    return s;
+  };
+  let lo=-0.95, hi=5;
+  let flo=f(lo), fhi=f(hi);
+  if(!isFinite(flo) || !isFinite(fhi) || flo*fhi > 0) return null;
+  for(let k=0;k<200;k++){
+    const mid=(lo+hi)/2, fm=f(mid);
+    if(Math.abs(fm) < 1e-8){ return mid; }
+    if(flo*fm <= 0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; }
+  }
+  return (lo+hi)/2;
+}
+function annualize(mIRR){ return mIRR===null ? null : Math.pow(1+mIRR, 12) - 1; }
+//==ENDCORE==
+
+// ---------- フォーマット ----------
+const fmt = (n, d=0) => n.toLocaleString('ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
+function yen(v){
+  const s = v<0 ? '-' : ''; const a = Math.abs(v);
+  if(a >= 1e8) return s + (a/1e8).toFixed(2) + '億円';
+  if(a >= 1e4) return s + fmt(Math.round(a/1e4)) + '万円';
+  return s + fmt(Math.round(a)) + '円';
+}
+function usdA(v){ // 絶対額っぽい表示
+  const s = v<0 ? '-' : ''; const a = Math.abs(v);
+  if(a >= 1e6) return s + '$' + (a/1e6).toFixed(2) + 'M';
+  if(a >= 1e4) return s + '$' + (a/1e3).toFixed(1) + 'k';
+  return s + '$' + fmt(Math.round(a));
+}
+function usdPL(v){
+  const p = v >= 0 ? '+' : '-';
+  return p + usdA(v).replace('-','');
+}
+function pctS(x, d=1){ return (x>=0?'+':'') + x.toFixed(d) + '%'; }
+function irrS(x){ return x===null ? '— (計算不能)' : pctS(x*100) ; }
+function clsOf(v){ return v > 0.5 ? 'pos' : (v < -0.5 ? 'neg' : ''); }
+function clsC(v){ return v > 0 ? 'good' : (v < 0 ? 'bad' : 'zero'); }
+
+const $ = id => document.getElementById(id);
+const el = {};
+['iBuyDate','iBuyPrice','iBuyOverride','iBuyRate','buyRateAuto','sBuyRate','rowBuyRateManual',
+ 'iSellDate','btnToday','iSalePrice','sSalePrice','sSaleMin','sSaleMax',
+ 'iFxMode','rowFxAuto','fxAutoSrc','fxAutoVal','rowFxManual','iSaleRate','sSaleRate','fxChips',
+ 'iRent','iCostPct','rentMonthly','holdLen','warnBox','badgeFx',
+ 'heroPl','heroPlPct','heroIrrUsd','heroIrrJpy','heroRent','heroInvest',
+ 'cmpUsd','cmpUsdSub','cmpJpy','cmpJpySub','bdRows','tblBody','chartBox','heatBox',
+ 'iBeDate','btnBeFollow','beRateVal','beRateSub','bePriceVal','bePriceSub','beChartBox','beTblBox','beRentNote','beCostNote','beHoldNote'
+].forEach(id => el[id] = $(id));
+
+let LIVE = null;   // {rate, date} ライブ取得成功時
+let DMIN = Math.min(...FX.map(p=>p[2])), DMAX = Math.max(...FX.map(p=>p[2]));
+
+function todayStr(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+}
+const TODAY = todayStr();
+
+async function fetchLive(){
+  const tryFetch = async url => {
+    const ctl = new AbortController();
+    const tm = setTimeout(()=>ctl.abort(), 3000);
+    try{
+      const r = await fetch(url, {signal: ctl.signal});
+      clearTimeout(tm);
+      if(!r.ok) return null;
+      return await r.json();
+    }catch(e){ clearTimeout(tm); return null; }
+  };
+  let j = await tryFetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY');
+  if(!j || !j.rates || !j.rates.JPY){
+    j = await tryFetch('https://api.frankfurter.app/latest?from=USD&to=JPY');
+  }
+  const v = j && j.rates && j.rates.JPY;
+  if(v && v > 50 && v < 400){ LIVE = {rate: v, date: j.date}; recalc(); }
+}
+
+// ---------- 状態の読み取り ----------
+function readInputs(){
+  let buyDS = el.iBuyDate.value || '2012-06-01';
+  if(buyDS < '2000-01-01') { buyDS = '2000-01-01'; el.iBuyDate.value = buyDS; }
+  let sellDS = el.iSellDate.value || TODAY;
+  if(sellDS < buyDS){ sellDS = buyDS; el.iSellDate.value = sellDS; }
+
+  const buyPriceJPY = Math.max(0, +el.iBuyPrice.value || 0) * 10000;
+  const salePriceJPY = Math.max(0, +el.iSalePrice.value || 0) * 10000;
+  const annualRentJPY = Math.max(0, +el.iRent.value || 0) * 10000;
+  const costPct = Math.max(0, +el.iCostPct.value || 0);
+
+  const buyRateAuto = fxOnDate(buyDS);
+  const useBuyOverride = el.iBuyOverride.checked;
+  const buyRate = useBuyOverride ? Math.max(1, +el.iBuyRate.value || buyRateAuto) : buyRateAuto;
+
+  const isFuture = sellDS > TODAY;
+  let sellRate, fxSrc;
+  if(isFuture){
+    sellRate = Math.max(1, +el.iSaleRate.value || LAST_AVG);
+    fxSrc = '未来日付のため想定入力';
+  }else if(el.iFxMode.value === 'auto'){
+    sellRate = (sellDS === TODAY && LIVE) ? LIVE.rate : fxOnDate(sellDS);
+    fxSrc = (sellDS === TODAY && LIVE) ? `ライブレート (${LIVE.date})` : 'データ補間値';
+  }else{
+    sellRate = Math.max(1, +el.iSaleRate.value || fxOnDate(sellDS));
+    fxSrc = '手動設定';
+  }
+  const futureRate = isFuture ? sellRate : (LIVE ? LIVE.rate : LAST_AVG);
+
+  return {buyDS, sellDS, buyPriceJPY, salePriceJPY, annualRentJPY, costPct,
+          buyRate, buyRateAuto, useBuyOverride, sellRate, fxSrc, isFuture, futureRate};
+}
+
+// ---------- 描画 ----------
+function syncSaleSlider(){
+  const buy = Math.max(0, +el.iBuyPrice.value || 0);
+  const maxV = Math.max(100, Math.round(buy*3));
+  const stepV = Math.max(1, Math.round(buy/100));
+  el.sSalePrice.max = maxV; el.sSalePrice.step = stepV;
+  const v = +el.iSalePrice.value || 0;
+  el.sSalePrice.value = Math.min(Math.max(0, v), maxV);
+  el.sSaleMin.textContent = yen(0);
+  el.sSaleMax.textContent = yen(maxV*10000);
+}
+
+function renderBar(items){
+  const pos = items.filter(i=>i.v>0).reduce((a,i)=>a+i.v,0);
+  const neg = -items.filter(i=>i.v<0).reduce((a,i)=>a+i.v,0);
+  const span = pos + neg;
+  if(span <= 0){ el.bdRows.innerHTML = '<div class="mini">データなし</div>'; return; }
+  const axisPos = neg / span * 100;
+  let html = `<div class="bdtrack">`;
+  let x = 0;
+  items.filter(i=>i.v<0).forEach(i=>{
+    const w = -i.v/span*100;
+    html += `<div class="seg" style="left:${x}%; width:${w}%; background:${i.c}; opacity:.85;"></div>`;
+    x += w;
+  });
+  items.filter(i=>i.v>=0).forEach(i=>{
+    const w = i.v/span*100;
+    html += `<div class="seg" style="left:${axisPos + x}%; width:${w}%; background:${i.c}; opacity:.85;"></div>`;
+    x += w;
+  });
+  html += `<div class="axis" style="left:${axisPos}%;"></div></div>`;
+  items.forEach(i=>{
+    html += `<div class="bdrow"><span class="name"><span style="color:${i.c};">■</span> ${i.name}</span>
+      <span style="flex:1;"></span>
+      <span class="amt ${clsOf(i.v)}">${usdPL(i.v)}</span></div>`;
+  });
+  el.bdRows.innerHTML = html;
+}
+
+function renderChart(st, r){
+  const W=980, H=240, padL=46, padR=16, padT=20, padB=26;
+  const lo = Math.floor((DMIN-4)/10)*10, hi = Math.ceil((DMAX+4)/10)*10;
+  const x = i => padL + (W-padL-padR) * i / LAST_I;
+  const y = v => padT + (H-padT-padB) * (1 - (v-lo)/(hi-lo));
+  const mw = (W-padL-padR)/LAST_I;
+
+  let line = '', area = `M ${x(0)},${H-padB} `;
+  FX.forEach((p,i)=>{
+    const px = x(i), py = y(p[2]);
+    line += (i? ' L':'M') + ` ${px.toFixed(1)},${py.toFixed(1)}`;
+    area += `L ${px.toFixed(1)},${py.toFixed(1)} `;
+  });
+  area += `L ${x(LAST_I)},${H-padB} Z`;
+
+  let grid = '';
+  for(let g=lo+20; g<hi; g+=20){
+    grid += `<line x1="${padL}" y1="${y(g)}" x2="${W-padR}" y2="${y(g)}" stroke="#E7DCCE" stroke-width="1"/>
+      <text x="${padL-6}" y="${y(g)+4}" font-size="10" fill="#8C8577" text-anchor="end">${g}</text>`;
+  }
+  let xlab = '';
+  for(let yr=2000; yr<=FX[LAST_I][0]; yr+=4){
+    const i = mi(yr,1); if(i>LAST_I) break;
+    xlab += `<text x="${x(i)}" y="${H-8}" font-size="10" fill="#8C8577" text-anchor="middle">${yr}</text>`;
+  }
+
+  const bAbs = mi(+st.buyDS.slice(0,4), +st.buyDS.slice(5,7));
+  const sAbs = mi(+st.sellDS.slice(0,4), +st.sellDS.slice(5,7));
+  const bd = +st.buyDS.slice(8,10), sd = +st.sellDS.slice(8,10);
+  const bx = Math.min(x(LAST_I), x(bAbs) + (bd/30)*mw);
+  const sx = Math.min(x(LAST_I), x(sAbs) + (sd/30)*mw);
+  const byy = y(st.buyRate), syy = y(st.sellRate);
+
+  let band = '';
+  if(sx > bx) band = `<rect x="${bx}" y="${padT}" width="${sx-bx}" height="${H-padT-padB}" fill="rgba(169,118,28,.10)"/>`;
+
+  let marks = `<line x1="${bx}" y1="${padT}" x2="${bx}" y2="${H-padB}" stroke="rgba(13,118,128,.55)" stroke-dasharray="3,3"/>`;
+  marks += `<circle cx="${bx}" cy="${byy}" r="5" fill="#0D7680" stroke="#FFF1E5" stroke-width="2"/>
+    <text x="${bx+7}" y="${byy-8}" font-size="11" fill="#0D7680" font-weight="600">購入 @${st.buyRate.toFixed(1)}</text>`;
+  if(st.isFuture){
+    marks += `<line x1="${x(LAST_I)}" y1="${padT}" x2="${x(LAST_I)}" y2="${H-padB}" stroke="rgba(153,15,61,.6)" stroke-dasharray="4,4"/>
+      <circle cx="${x(LAST_I)}" cy="${syy}" r="5" fill="none" stroke="#990F3D" stroke-width="2.5"/>
+      <text x="${x(LAST_I)-8}" y="${syy-8}" font-size="11" fill="#990F3D" font-weight="600" text-anchor="end">売却想定 @${st.sellRate.toFixed(1)} →</text>`;
+  }else{
+    marks += `<circle cx="${sx}" cy="${syy}" r="5" fill="#990F3D" stroke="#FFF1E5" stroke-width="2"/>
+      <text x="${sx-8}" y="${syy-14}" font-size="11" fill="#990F3D" font-weight="600" text-anchor="end">売却 @${st.sellRate.toFixed(1)}</text>`;
+  }
+
+  el.chartBox.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(13,118,128,.22)"/><stop offset="100%" stop-color="rgba(56,189,248,0)"/>
+    </linearGradient></defs>
+    ${grid}${xlab}<path d="${area}" fill="url(#ag)"/><path d="${line}" fill="none" stroke="#0D7680" stroke-width="1.8"/>
+    ${band}${marks}
+    <text x="${padL}" y="12" font-size="10" fill="#8C8577">JPY / USD</text>
+  </svg>`;
+}
+
+function renderHeat(st, r){
+  const fxMult = [0.85, 0.925, 1, 1.075, 1.15];
+  const prMult = [0.7, 0.85, 1, 1.15, 1.3];
+  let html = '<table class="heat"><tr><td class="corner">為替↓ / 価格→</td>';
+  prMult.forEach(pm=>{
+    const pjpy = st.salePriceJPY * pm;
+    html += `<th>${fmt(Math.round(pjpy/10000))}万<br><span style="font-weight:400;">(${Math.round(pm*100)}%)</span></th>`;
+  });
+  html += '</tr>';
+  fxMult.forEach(fm=>{
+    const fr = st.sellRate * fm;
+    html += `<tr><th>${fr.toFixed(1)}円<br><span style="font-weight:400;">(${Math.round(fm*100)}%)</span></th>`;
+    prMult.forEach(pm=>{
+      const q = Object.assign({}, st.calcParams, {salePriceJPY: st.salePriceJPY*pm, sellRate: fr});
+      const rr = calc(q);
+      const v = rr.plUSDPct;
+      const bg = v >= 0
+        ? `rgba(13,118,128,${Math.min(.85, .12 + v/45)})`
+        : `rgba(153,15,61,${Math.min(.85, .12 + (-v)/45)})`;
+      const col = Math.abs(v) > 30 ? '#FFF1E5' : '#33302E';
+      html += `<td class="cell" style="background:${bg}; color:${col};" title="${usdPL(rr.plUSD)} / ${yen(rr.plJPY)}">${pctS(v)}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  el.heatBox.innerHTML = html;
+}
+
+// ---------- ブレークイーブン分析 ----------
+// 売却予定日を固定し、ドル損益がゼロになる為替レート/売却価格を求める
+// 過去分の家賃は実績レートで確定済み(ドル額固定)、未来分は想定レートで換算
+function beContext(st, beDS){
+  const buyAbs = mi(+st.buyDS.slice(0,4), +st.buyDS.slice(5,7));
+  const beAbs  = mi(+beDS.slice(0,4),  +beDS.slice(5,7));
+  const nowAbs = mi(+TODAY.slice(0,4), +TODAY.slice(5,7));
+  const nB = beAbs - buyAbs;
+  if(nB <= 0 || st.buyPriceJPY <= 0) return null;
+  const costs = Math.round(st.buyPriceJPY * st.costPct/100);
+  const investedJPY = st.buyPriceJPY + costs;
+  const investedUSD = investedJPY / st.buyRate;
+  const taxRate = holdingYears(st.buyDS, beDS) > 5 ? 0.20315 : 0.3963;
+  const rentM = st.annualRentJPY / 12;
+  const histM = Math.max(0, Math.min(beAbs, nowAbs) - buyAbs);   // 実績レートで確定済みの月数
+  const futM  = Math.max(0, beAbs - nowAbs);                     // 未来想定の月数
+  let rentUSDh = 0;
+  for(let k=1; k<=histM; k++) rentUSDh += rentM / monthlyRateAt(buyAbs + k, st.futureRate);
+  const rentJPYf = rentM * futM;
+  const denom = investedUSD - rentUSDh;   // 家賃でまだ回収できていないドル額
+  const netJPY = p => { const b = brokerageJPY(p); return p - b - Math.max(0, p - b - investedJPY) * taxRate; };
+  const plUSD  = (p, r) => (netJPY(p) + rentJPYf) / r + rentUSDh - investedUSD;
+  const beRate = p => denom > 0 ? (netJPY(p) + rentJPYf) / denom : NaN;
+  const bePrice = r => {
+    if(denom <= 0 || plUSD(0, r) >= 0) return 0;
+    let lo = 0;
+    let hi = Math.max(investedJPY, st.salePriceJPY, denom*r, 1);
+    while(plUSD(hi, r) <= 0 && hi < 1e12) hi *= 2;   // hi を確実に黒字側へ
+    for(let k=0; k<80; k++){ const m = (lo+hi)/2; if(plUSD(m, r) > 0) hi = m; else lo = m; }
+    return (lo+hi)/2;
+  };
+  return {nB, histM, futM, investedJPY, investedUSD, rentUSDh, rentJPYf, denom,
+          taxRate, netJPY, plUSD, beRate, bePrice};
+}
+
+function renderBreakeven(st){
+  el.beRentNote.textContent = yen(st.annualRentJPY) + ' /年';
+  el.beCostNote.textContent = st.costPct + ' %';
+  const beDS = el.iBeDate.value || st.sellDS;
+  const ctx = beContext(st, beDS);
+  const showNA = msg => {
+    el.beRateVal.textContent = '—'; el.beRateSub.textContent = msg;
+    el.bePriceVal.textContent = '—'; el.bePriceSub.textContent = msg;
+    el.beChartBox.innerHTML = '<div class="mini">' + msg + '</div>';
+    el.beTblBox.innerHTML = '';
+  };
+  if(!ctx || ctx.investedUSD <= 0){ showNA('売却予定日を購入日より後に設定してください。'); return; }
+  const yB = Math.floor(ctx.nB/12), mB = ctx.nB%12;
+  el.beHoldNote.textContent = (yB>0 ? yB+'年' : '') + ((mB>0||yB===0) ? mB+'ヶ月' : '') + ` (${ctx.nB}ヶ月・うち未来分 ${ctx.futM}ヶ月)`;
+
+  if(ctx.denom <= 0){
+    el.beRateVal.className = 'num good';
+    el.beRateVal.textContent = '常に黒字';
+    el.beRateSub.textContent = '確定済み家賃(ドル)が投資額を上回りました';
+    el.bePriceVal.textContent = '条件なし';
+    el.bePriceSub.textContent = 'どんなレート・価格でもドル黒字となります';
+    el.beChartBox.innerHTML = '<div class="mini">この条件では損益分岐点が存在しません (家賃の確定分だけでドル元本を回収済み)。</div>';
+    el.beTblBox.innerHTML = '';
+    return;
+  }
+
+  // 分岐レート (売却価格は現在入力のまま)
+  const rBE = ctx.beRate(st.salePriceJPY);
+  const rOK = isFinite(rBE) && rBE > 5 && rBE < 900;
+  el.beRateVal.className = 'num';
+  el.beRateVal.textContent = rOK ? rBE.toFixed(1) + ' 円' : '—';
+  el.beRateSub.textContent = rOK
+    ? (st.sellRate > rBE
+        ? `現想定 ${st.sellRate.toFixed(1)}円 → あと ${(st.sellRate-rBE).toFixed(1)}円 の円安で損益ゼロ`
+        : `現想定 ${st.sellRate.toFixed(1)}円 → ${(rBE-st.sellRate).toFixed(1)}円 の円高まで黒字余裕`)
+    : (isFinite(rBE) ? '分岐レートが表示範囲を超過' : '現在の条件では計算不能');
+
+  // 分岐価格 (レートは現在入力のまま)
+  const pBE = ctx.bePrice(st.sellRate);
+  const dP = pBE - st.salePriceJPY;
+  el.bePriceVal.textContent = pBE > 0 ? yen(pBE) : '0円でも黒字';
+  el.bePriceSub.textContent = pBE > 0 && st.salePriceJPY > 0
+    ? (dP > 0
+        ? `あと ${fmt(Math.round(dP/10000))}万円 高く売れればゼロ (${pctS((pBE/st.salePriceJPY-1)*100)})`
+        : `現想定より ${fmt(Math.round(-dP/10000))}万円 安くてもゼロ (${pctS((pBE/st.salePriceJPY-1)*100)})`)
+    : 'このレートでは現条件でもドル黒字';
+
+  // ---- 分岐曲線チャート ----
+  const W=980, H=300, padL=56, padR=18, padT=26, padB=46;
+  const pMax = Math.max(st.salePriceJPY, ctx.investedJPY, 1) * 1.5;
+  const N = 72, pts = [];
+  for(let k=0; k<=N; k++){
+    const p = pMax * k / N;
+    const r = ctx.beRate(p);
+    pts.push([p, (isFinite(r) && r > 0 && r < 500) ? r : null]);
+  }
+  const rv = pts.filter(q => q[1] !== null).map(q => q[1]);
+  let rLo = (rv.length ? Math.min(st.sellRate, ...rv) : st.sellRate) - 14;
+  let rHi = (rv.length ? Math.max(st.sellRate, ...rv) : st.sellRate) + 14;
+  rLo = Math.max(35, Math.floor(rLo/10)*10);
+  rHi = Math.min(500, Math.ceil(rHi/10)*10);
+  if(rHi - rLo < 60) rHi = rLo + 60;
+  const x = p => padL + (W-padL-padR) * p / pMax;
+  const y = r => padT + (H-padT-padB) * (1 - (r-rLo)/(rHi-rLo));
+  const cy = r => y(Math.max(-60, Math.min(560, r)));
+
+  let polyLo = `M ${x(0).toFixed(1)},${H-padB} `;
+  let polyHi = `M ${x(0).toFixed(1)},${padT} `;
+  let curve = '';
+  pts.forEach(q=>{
+    const yy = cy(q[1] === null ? -60 : q[1]).toFixed(1);
+    polyLo += `L ${x(q[0]).toFixed(1)},${yy} `;
+    polyHi += `L ${x(q[0]).toFixed(1)},${yy} `;
+    if(q[1] !== null) curve += (curve ? ' L' : 'M') + ` ${x(q[0]).toFixed(1)},${yy}`;
+  });
+  polyLo += `L ${x(pMax).toFixed(1)},${H-padB} Z`;
+  polyHi += `L ${x(pMax).toFixed(1)},${padT} Z`;
+
+  const gStep = (rHi-rLo) > 260 ? 80 : 40;
+  let grid = '';
+  for(let g = Math.ceil(rLo/gStep)*gStep; g <= rHi; g += gStep){
+    grid += `<line x1="${padL}" y1="${y(g)}" x2="${W-padR}" y2="${y(g)}" stroke="#E7DCCE" stroke-width="1"/>
+      <text x="${padL-6}" y="${y(g)+4}" font-size="10" fill="#8C8577" text-anchor="end">${g}</text>`;
+  }
+  const tMan = pMax/10000/6;
+  const xStep = [25,50,100,200,250,500,1000,2000,2500,5000,10000].find(s => s >= tMan) || 20000;
+  let xlab = '';
+  for(let v=0; v <= pMax/10000 + 0.01; v += xStep){
+    xlab += `<text x="${x(v*10000)}" y="${H-padB+16}" font-size="10.5" fill="#8C8577" text-anchor="middle">${fmt(v)}</text>`;
+  }
+
+  let refs = '';
+  [[DMIN, '過去安値 ' + DMIN.toFixed(1)], [DMAX, '過去高値 ' + DMAX.toFixed(1)]].forEach(([rv2, lbl])=>{
+    if(rv2 > rLo && rv2 < rHi){
+      refs += `<line x1="${padL}" y1="${y(rv2)}" x2="${W-padR}" y2="${y(rv2)}" stroke="#A9761C" stroke-width="1" stroke-dasharray="4,3" opacity=".55"/>
+        <text x="${W-padR-4}" y="${y(rv2)-4}" font-size="10" fill="#A9761C" text-anchor="end">${lbl}</text>`;
+    }
+  });
+  refs += `<line x1="${x(ctx.investedJPY)}" y1="${padT}" x2="${x(ctx.investedJPY)}" y2="${H-padB}" stroke="#8C8577" stroke-width="1" stroke-dasharray="2,3" opacity=".8"/>
+    <text x="${x(ctx.investedJPY)+5}" y="${padT+12}" font-size="10" fill="#8C8577">取得額 ${fmt(Math.round(ctx.investedJPY/10000))}万</text>`;
+
+  const px0 = x(st.salePriceJPY), py0 = y(st.sellRate);
+  const dotCol = ctx.plUSD(st.salePriceJPY, st.sellRate) > 0 ? '#0D7680' : '#990F3D';
+  const aL = px0 > (padL + W - padR)/2;
+  const cur = `<circle cx="${px0}" cy="${py0}" r="6" fill="${dotCol}" stroke="#FFF1E5" stroke-width="2"/>
+    <text x="${px0 + (aL ? -9 : 9)}" y="${py0 - 9}" font-size="11" font-weight="600" fill="${dotCol}" text-anchor="${aL ? 'end' : 'start'}">現在想定 ${st.sellRate.toFixed(0)}円・${fmt(Math.round(st.salePriceJPY/10000))}万</text>`;
+
+  const lg = `<rect x="${W-padR-186}" y="${padT+2}" width="10" height="10" fill="rgba(13,118,128,.55)"/>
+    <text x="${W-padR-172}" y="${padT+11}" font-size="10.5" fill="#33302E">ドル黒字領域</text>
+    <rect x="${W-padR-186}" y="${padT+18}" width="10" height="10" fill="rgba(153,15,61,.45)"/>
+    <text x="${W-padR-172}" y="${padT+27}" font-size="10.5" fill="#33302E">ドル赤字領域</text>`;
+
+  el.beChartBox.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <clipPath id="beClip"><rect x="${padL}" y="${padT}" width="${W-padL-padR}" height="${H-padT-padB}"/></clipPath>
+    ${grid}${xlab}
+    <g clip-path="url(#beClip)">
+      <path d="${polyHi}" fill="rgba(153,15,61,.10)"/>
+      <path d="${polyLo}" fill="rgba(13,118,128,.14)"/>
+      <path d="${curve}" fill="none" stroke="#33302E" stroke-width="2.4"/>
+    </g>
+    <rect x="${padL}" y="${padT}" width="${W-padL-padR}" height="${H-padT-padB}" fill="none" stroke="#CCC1B7" stroke-width="1"/>
+    ${refs}${lg}${cur}
+    <text x="${padL}" y="12" font-size="10" fill="#8C8577">売却時レート (円/USD)</text>
+    <text x="${(padL+W-padR)/2}" y="${H-4}" font-size="10.5" fill="#8C8577" text-anchor="middle">売却価格 (万円)</text>
+  </svg>`;
+
+  // ---- レート別 分岐価格テーブル ----
+  const rates = [80,100,120,140,160,180,200];
+  let nearest = rates[0];
+  rates.forEach(r0 => { if(Math.abs(r0-st.sellRate) < Math.abs(nearest-st.sellRate)) nearest = r0; });
+  let rows = '';
+  rates.forEach(r0=>{
+    const p = ctx.bePrice(r0);
+    const d = p - st.salePriceJPY;
+    rows += `<tr${r0===nearest ? ' style="background:var(--card2);"' : ''}>
+      <td class="lbl">${r0} 円${r0===nearest ? ' <span class="note">← 現想定に近い</span>' : ''}</td>
+      <td>${p > 0 ? yen(p) : '0円でも黒字'}<span class="note">取得額比 ${pctS(p/ctx.investedJPY*100-100)}</span></td>
+      <td class="${clsOf(d)}">${d >= 0 ? '+' : '−'}${fmt(Math.round(Math.abs(d)/10000))}万円<span class="note">現価格比 ${pctS(st.salePriceJPY>0 ? d/st.salePriceJPY*100 : 0)}</span></td>
+    </tr>`;
+  });
+  el.beTblBox.innerHTML = `<table><thead><tr><th>売却時レート</th><th>損益分岐売却価格</th><th>現入力価格との差</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderDetails(st, r){
+  const rows = [
+    ['購入価格', st.buyPriceJPY, st.buyPriceJPY/st.buyRate, `レート ${st.buyRate.toFixed(2)}円`],
+    ['購入諸費用', r.costsJPY, r.costsJPY/st.buyRate, `${st.costPct}% (仲介・登記・取得税等)`],
+    ['投資総額', r.investedJPY, r.investedUSD, '購入時レートで換算'],
+    ['家賃収入 (グロス)', r.rentJPY, r.rentUSD, `${r.nMonths}ヶ月 × 月額${yen(r.rentM)}・受取月レート換算`],
+    ['売却価格', st.salePriceJPY, st.salePriceJPY/st.sellRate, `レート ${st.sellRate.toFixed(2)}円`],
+    ['売却仲介手数料', -r.brokJPY, -r.brokJPY/st.sellRate, '代金×3%+6万円×1.1'],
+    ['譲渡所得税等', -r.taxJPY, -r.taxJPY/st.sellRate, `${r.longTerm?'長期(5年超)':'短期'} ${ (r.taxRate*100).toFixed(3)}%・課税譲渡益 ${yen(r.gainJPY)}`],
+    ['売却手取額', r.netSaleJPY, r.netSaleUSD, '売却価格−仲介−譲渡税'],
+    ['ドル建て損益', null, r.plUSD, `IRR 年率 ${irrS(annualize(r.irrUSD))}`],
+    ['円建て損益', r.plJPY, null, `IRR 年率 ${irrS(annualize(r.irrJPY))}`],
+  ];
+  let html = '';
+  rows.forEach(([lbl, jpy, usd, note])=>{
+    html += `<tr>
+      <td class="lbl">${lbl}<span class="note">${note}</span></td>
+      <td class="${jpy===null?'':clsOf(jpy)}">${jpy===null?'—':yen(jpy)}</td>
+      <td class="${usd===null?'':clsOf(usd)}">${usd===null?'—':usdPL(usd)}</td>
+    </tr>`;
+  });
+  el.tblBody.innerHTML = html;
+}
+
+// ---------- メイン再計算 ----------
+function recalc(){
+  const st = readInputs();
+
+  // 売却スライダーの範囲を購入価格に合わせる
+  syncSaleSlider();
+
+  // 購入レート表示
+  el.buyRateAuto.textContent = st.buyRateAuto.toFixed(2) + ' 円/USD';
+  el.rowBuyRateManual.classList.toggle('hidden', !st.useBuyOverride);
+  if(st.useBuyOverride){
+    const v = Math.max(1, +el.iBuyRate.value || st.buyRateAuto);
+    el.iBuyRate.value = v;
+    el.sBuyRate.value = Math.min(280, Math.max(60, v));
+  }
+
+  // 売却レート表示
+  el.rowFxAuto.classList.toggle('hidden', st.isFuture || el.iFxMode.value==='manual');
+  el.rowFxManual.classList.toggle('hidden', !(st.isFuture || el.iFxMode.value==='manual'));
+  if(!st.isFuture && el.iFxMode.value==='auto'){
+    el.fxAutoSrc.textContent = st.fxSrc;
+    el.fxAutoVal.textContent = st.sellRate.toFixed(2) + ' 円/USD';
+  }
+  if(st.isFuture || el.iFxMode.value==='manual'){
+    const v = Math.max(1, +el.iSaleRate.value || st.sellRate);
+    el.iSaleRate.value = Math.round(v*10)/10;
+    el.sSaleRate.value = Math.min(280, Math.max(60, v));
+  }
+  el.rentMonthly.textContent = yen(st.annualRentJPY/12) + ' /月';
+
+  const nMonths = mi(+st.sellDS.slice(0,4), +st.sellDS.slice(5,7)) - mi(+st.buyDS.slice(0,4), +st.buyDS.slice(5,7));
+  let warn = '';
+  if(st.buyPriceJPY <= 0) warn += '購入価格を入力してください。';
+  if(st.salePriceJPY <= 0) warn += '売却価格を入力してください。';
+  el.warnBox.textContent = warn;
+
+  st.calcParams = {buyDS: st.buyDS, sellDS: st.sellDS, buyPriceJPY: st.buyPriceJPY,
+    salePriceJPY: st.salePriceJPY, buyRate: st.buyRate, sellRate: st.sellRate,
+    annualRentJPY: st.annualRentJPY, costPct: st.costPct, futureRate: st.futureRate};
+  const r = calc(st.calcParams);
+
+  const y = Math.floor(r.nMonths/12), mth = r.nMonths%12;
+  el.holdLen.textContent = (y>0? y+'年':'') + (mth>0||y===0? mth+'ヶ月':'') + ` (${r.nMonths}ヶ月)`;
+
+  // ヒーロー
+  el.heroPl.textContent = usdPL(r.plUSD);
+  el.heroPl.className = 'pl ' + clsC(r.plUSD);
+  el.heroPlPct.innerHTML = `投資額 ${usdA(r.investedUSD)} に対し <b>${pctS(r.plUSDPct)}</b> ・ 円換算 ${yen(r.plJPY)} (${pctS(r.plJPYPct)})`;
+  el.heroIrrUsd.textContent = irrS(annualize(r.irrUSD));
+  el.heroIrrJpy.textContent = irrS(annualize(r.irrJPY));
+  el.heroRent.textContent = usdA(r.rentUSD);
+  el.heroInvest.textContent = usdA(r.investedUSD);
+
+  // 比較カード
+  el.cmpUsd.textContent = usdPL(r.plUSD) + `  (${pctS(r.plUSDPct)})`;
+  el.cmpUsd.className = 'num ' + clsC(r.plUSD);
+  el.cmpUsdSub.textContent = `内訳: 為替 ${usdPL(r.fxPL)} / 価格 ${usdPL(r.pricePL)} / 家賃 +${usdA(r.rentUSD).replace('+','')}`;
+  el.cmpJpy.textContent = yen(r.plJPY) + `  (${pctS(r.plJPYPct)})`;
+  el.cmpJpy.className = 'num ' + clsC(r.plJPY);
+  el.cmpJpySub.textContent = '同じ取引を円のみで評価した場合の損益';
+
+  // 内訳バー
+  renderBar([
+    {name:'為替の影響', v:r.fxPL, c:'#A9761C'},
+    {name:'価格・売却損益', v:r.pricePL, c:'#0F5499'},
+    {name:'家賃収入', v:r.rentUSD, c:'#0D7680'},
+  ]);
+
+  renderDetails(st, r);
+  renderChart(st, r);
+  renderHeat(st, r);
+  renderBreakeven(st);
+}
+
+// ---------- イベント ----------
+['iBuyDate','iBuyPrice','iSellDate','iSalePrice','iRent','iCostPct'].forEach(id=>{
+  el[id].addEventListener('input', ()=>{ if(id==='iBuyPrice') syncSaleSlider(); recalc(); });
+});
+el.iBuyOverride.addEventListener('change', ()=>{
+  if(el.iBuyOverride.checked){
+    const st = readInputs();
+    el.iBuyRate.value = Math.round(st.buyRateAuto*10)/10;
+    el.sBuyRate.value = Math.min(280, Math.max(60, +el.iBuyRate.value));
+  }
+  recalc();
+});
+el.iBuyRate.addEventListener('input', recalc);
+el.sBuyRate.addEventListener('input', ()=>{ el.iBuyRate.value = el.sBuyRate.value; recalc(); });
+
+el.iFxMode.addEventListener('change', ()=>{
+  if(el.iFxMode.value === 'manual'){
+    const st = readInputs();
+    el.iSaleRate.value = Math.round(st.sellRate*10)/10;
+    el.sSaleRate.value = Math.min(280, Math.max(60, +el.iSaleRate.value));
+  }
+  recalc();
+});
+el.iSaleRate.addEventListener('input', recalc);
+el.sSaleRate.addEventListener('input', ()=>{ el.iSaleRate.value = el.sSaleRate.value; recalc(); });
+el.sSalePrice.addEventListener('input', ()=>{ el.iSalePrice.value = el.sSalePrice.value; recalc(); });
+el.btnToday.addEventListener('click', ()=>{ el.iSellDate.value = TODAY; recalc(); });
+
+// ブレークイーブン
+el.iBeDate.addEventListener('input', recalc);
+el.iBeDate.addEventListener('change', recalc);
+el.btnBeFollow.addEventListener('click', ()=>{ el.iBeDate.value = el.iSellDate.value || TODAY; recalc(); });
+
+// 未来日付にしたら手動モードへ自動切替
+el.iSellDate.addEventListener('change', ()=>{
+  if(el.iSellDate.value > TODAY){
+    el.iFxMode.value = 'manual';
+    el.iSaleRate.value = Math.round((LIVE ? LIVE.rate : LAST_AVG)*10)/10;
+    el.sSaleRate.value = Math.min(280, Math.max(60, +el.iSaleRate.value));
+  }
+  recalc();
+});
+
+// FX クイックチップ
+[90,120,150,180,210,250].forEach(v=>{
+  const b = document.createElement('button');
+  b.textContent = v + '円';
+  b.addEventListener('click', ()=>{
+    el.iFxMode.value = 'manual';
+    el.iSaleRate.value = v;
+    recalc();
+  });
+  el.fxChips.appendChild(b);
+});
+
+// バッジ
+(function(){
+  const lastP = FX[LAST_I];
+  el.badgeFx.textContent = `為替データ: 2000-01〜${lastP[0]}-${String(lastP[1]).padStart(2,'0')} 月次 (ECB参考レート) · 最新平均 ${LAST_AVG.toFixed(1)}円`;
+})();
+
+// BE日付の初期値 = 5年後
+(function(){
+  const d = new Date(); d.setFullYear(d.getFullYear()+5);
+  const p2 = n => String(n).padStart(2,'0');
+  el.iBeDate.value = d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+})();
+el.iSellDate.value = TODAY;
+recalc();
+fetchLive();
+</script>
+</body>
+</html>
