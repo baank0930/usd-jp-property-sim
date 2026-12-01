@@ -204,8 +204,11 @@
     <!-- 家賃・経費 -->
     <div class="card">
       <h2><span class="step">3</span>家賃収入と経費</h2>
+      <label style="display:flex; align-items:center; cursor:pointer; margin:2px 0 6px;">
+        <input type="checkbox" id="iHasRent" checked> 賃貸運用あり (家賃収入を含める)
+      </label>
       <div class="row2">
-        <div class="unit" data-unit="万円">
+        <div class="unit" data-unit="万円" id="rowRent">
           <label>年間家賃収入 (グロス)</label>
           <input type="number" id="iRent" value="280" min="0" step="10">
         </div>
@@ -214,10 +217,7 @@
           <input type="number" id="iCostPct" value="7" min="0" max="30" step="0.5">
         </div>
       </div>
-      <div class="mini" style="margin-top:8px;">
-        家賃は毎月 <span class="val" id="rentMonthly">—</span> を想定し、<b>受取月のレート</b>でドル換算します。<br>
-        購入諸費用は仲介手数料・登記・不動産取得税等の合計目安です。
-      </div>
+      <div class="mini" style="margin-top:8px;" id="rentNote"></div>
       <div class="ratebox" style="margin-top:10px;">
         <span>保有期間</span>
         <span class="big val" id="holdLen">—</span>
@@ -229,13 +229,13 @@
 
   <!-- 結果ヒーロー -->
   <div class="card hero">
-    <div class="cap">RESULT — 結局ドルでいくら儲かった?</div>
+    <div class="cap" id="heroCap">RESULT — 結局ドルでいくら儲かった?</div>
     <div class="pl zero" id="heroPl">$0</div>
     <div class="sub" id="heroPlPct">—</div>
     <div class="stats">
       <div class="stat"><div class="k">IRR (ドル建て・年率)</div><div class="v" id="heroIrrUsd">—</div></div>
       <div class="stat"><div class="k">IRR (円建て・年率)</div><div class="v" id="heroIrrJpy">—</div></div>
-      <div class="stat"><div class="k">累計家賃 (ドル)</div><div class="v" id="heroRent">—</div></div>
+      <div class="stat"><div class="k" id="heroRentLbl">累計家賃 (ドル)</div><div class="v" id="heroRent">—</div></div>
       <div class="stat"><div class="k">投資総額 (ドル)</div><div class="v" id="heroInvest">—</div></div>
     </div>
   </div>
@@ -324,6 +324,7 @@
     <li>為替レート: 欧州中央銀行 (ECB) 参考レート由来の月次平均を日付間で補間。起動時に Frankfurter API で最新レートを取得できれば優先使用(このプレビュー内は埋め込み値を使用)。</li>
     <li>税・経費は簡易: 売却仲介手数料 = 代金×3%+6万円×1.1。譲渡所得税は保有5年超=20.315%、5年以下=39.63%(取得費=購入価格+諸費用、減価償却は未考慮で保守側)。購入諸費用は%入力。</li>
     <li>家賃はグロス額(管理費・固定資産税・空室・修繕・所得税は未考慮)。月額=年額/12。</li>
+    <li>「賃貸運用なし」モードは家賃収入0として、物件単体(値上がり益+為替)のみを評価します。</li>
     <li>IRR は「購入時に全額支払 → 毎月家賃受取 → 売却時に手取額受領」の月次キャッシュフローを年率換算。ローン(レバレッジ)は考慮外の現金購入想定。</li>
     <li>内訳の「為替/価格」分解は家賃除くキャピタル部門の参考値。未来の日付は想定入力であり、実際のレート・価格を保証しません。</li>
     <li>ブレークイーブン分析は売却予定日を固定した簡素推測。過去分の家賃は実績レートで確定、未来分はその時点の想定レートで換算し、税・諸費用は現在の設定を引継ぎます。</li>
@@ -484,7 +485,7 @@ const el = {};
 ['iBuyDate','iBuyPrice','iBuyOverride','iBuyRate','buyRateAuto','sBuyRate','rowBuyRateManual',
  'iSellDate','btnToday','iSalePrice','sSalePrice','sSaleMin','sSaleMax',
  'iFxMode','rowFxAuto','fxAutoSrc','fxAutoVal','rowFxManual','iSaleRate','sSaleRate','fxChips',
- 'iRent','iCostPct','rentMonthly','holdLen','warnBox','badgeFx',
+ 'iRent','iCostPct','holdLen','warnBox','badgeFx','iHasRent','rowRent','rentNote','heroCap','heroRentLbl',
  'heroPl','heroPlPct','heroIrrUsd','heroIrrJpy','heroRent','heroInvest',
  'cmpUsd','cmpUsdSub','cmpJpy','cmpJpySub','bdRows','tblBody','chartBox','heatBox',
  'iBeDate','btnBeFollow','beRateVal','beRateSub','bePriceVal','bePriceSub','beChartBox','beTblBox','beRentNote','beCostNote','beHoldNote'
@@ -528,7 +529,7 @@ function readInputs(){
 
   const buyPriceJPY = Math.max(0, +el.iBuyPrice.value || 0) * 10000;
   const salePriceJPY = Math.max(0, +el.iSalePrice.value || 0) * 10000;
-  const annualRentJPY = Math.max(0, +el.iRent.value || 0) * 10000;
+  const annualRentJPY = el.iHasRent.checked ? Math.max(0, +el.iRent.value || 0) * 10000 : 0;
   const costPct = Math.max(0, +el.iCostPct.value || 0);
 
   const buyRateAuto = fxOnDate(buyDS);
@@ -566,6 +567,7 @@ function syncSaleSlider(){
 }
 
 function renderBar(items){
+  items = items.filter(i => Math.abs(i.v) > 0.005);
   const pos = items.filter(i=>i.v>0).reduce((a,i)=>a+i.v,0);
   const neg = -items.filter(i=>i.v<0).reduce((a,i)=>a+i.v,0);
   const span = pos + neg;
@@ -861,7 +863,6 @@ function renderDetails(st, r){
     ['購入価格', st.buyPriceJPY, st.buyPriceJPY/st.buyRate, `レート ${st.buyRate.toFixed(2)}円`],
     ['購入諸費用', r.costsJPY, r.costsJPY/st.buyRate, `${st.costPct}% (仲介・登記・取得税等)`],
     ['投資総額', r.investedJPY, r.investedUSD, '購入時レートで換算'],
-    ['家賃収入 (グロス)', r.rentJPY, r.rentUSD, `${r.nMonths}ヶ月 × 月額${yen(r.rentM)}・受取月レート換算`],
     ['売却価格', st.salePriceJPY, st.salePriceJPY/st.sellRate, `レート ${st.sellRate.toFixed(2)}円`],
     ['売却仲介手数料', -r.brokJPY, -r.brokJPY/st.sellRate, '代金×3%+6万円×1.1'],
     ['譲渡所得税等', -r.taxJPY, -r.taxJPY/st.sellRate, `${r.longTerm?'長期(5年超)':'短期'} ${ (r.taxRate*100).toFixed(3)}%・課税譲渡益 ${yen(r.gainJPY)}`],
@@ -869,6 +870,7 @@ function renderDetails(st, r){
     ['ドル建て損益', null, r.plUSD, `IRR 年率 ${irrS(annualize(r.irrUSD))}`],
     ['円建て損益', r.plJPY, null, `IRR 年率 ${irrS(annualize(r.irrJPY))}`],
   ];
+  if(el.iHasRent.checked) rows.splice(3, 0, ['家賃収入 (グロス)', r.rentJPY, r.rentUSD, `${r.nMonths}ヶ月 × 月額${yen(r.rentM)}・受取月レート換算`]);   // 物件単体モードでは家賃行なし
   let html = '';
   rows.forEach(([lbl, jpy, usd, note])=>{
     html += `<tr>
@@ -908,7 +910,13 @@ function recalc(){
     el.iSaleRate.value = Math.round(v*10)/10;
     el.sSaleRate.value = Math.min(280, Math.max(60, v));
   }
-  el.rentMonthly.textContent = yen(st.annualRentJPY/12) + ' /月';
+  const hasRent = el.iHasRent.checked;
+  el.rowRent.classList.toggle('hidden', !hasRent);
+  el.heroCap.textContent = hasRent ? 'RESULT — 結局ドルでいくら儲かった?' : 'RESULT — 物件単体 (家賃なし) でいくら儲かった?';
+  el.heroRentLbl.textContent = hasRent ? '累計家賃 (ドル)' : '評価方式';
+  el.rentNote.innerHTML = hasRent
+    ? '家賃は毎月 <b>' + yen(st.annualRentJPY/12) + '</b> を想定し、<b>受取月のレート</b>でドル換算します。<br>購入諸費用は仲介手数料・登記・不動産取得税等の合計目安です。'
+    : '家賃収入なし: <b>値上がり益と為替のみ</b>で物件単体を評価します。<br>購入諸費用は仲介手数料・登記・不動産取得税等の合計目安です。';
 
   const nMonths = mi(+st.sellDS.slice(0,4), +st.sellDS.slice(5,7)) - mi(+st.buyDS.slice(0,4), +st.buyDS.slice(5,7));
   let warn = '';
@@ -930,13 +938,15 @@ function recalc(){
   el.heroPlPct.innerHTML = `投資額 ${usdA(r.investedUSD)} に対し <b>${pctS(r.plUSDPct)}</b> ・ 円換算 ${yen(r.plJPY)} (${pctS(r.plJPYPct)})`;
   el.heroIrrUsd.textContent = irrS(annualize(r.irrUSD));
   el.heroIrrJpy.textContent = irrS(annualize(r.irrJPY));
-  el.heroRent.textContent = usdA(r.rentUSD);
+  el.heroRent.textContent = el.iHasRent.checked ? usdA(r.rentUSD) : '物件単体';
   el.heroInvest.textContent = usdA(r.investedUSD);
 
   // 比較カード
   el.cmpUsd.textContent = usdPL(r.plUSD) + `  (${pctS(r.plUSDPct)})`;
   el.cmpUsd.className = 'num ' + clsC(r.plUSD);
-  el.cmpUsdSub.textContent = `内訳: 為替 ${usdPL(r.fxPL)} / 価格 ${usdPL(r.pricePL)} / 家賃 +${usdA(r.rentUSD).replace('+','')}`;
+  const parts = [`為替 ${usdPL(r.fxPL)}`, `価格 ${usdPL(r.pricePL)}`];
+  if (el.iHasRent.checked) parts.push(`家賃 +${usdA(r.rentUSD).replace('+','')}`);
+  el.cmpUsdSub.textContent = '内訳: ' + parts.join(' / ');
   el.cmpJpy.textContent = yen(r.plJPY) + `  (${pctS(r.plJPYPct)})`;
   el.cmpJpy.className = 'num ' + clsC(r.plJPY);
   el.cmpJpySub.textContent = '同じ取引を円のみで評価した場合の損益';
@@ -958,6 +968,7 @@ function recalc(){
 ['iBuyDate','iBuyPrice','iSellDate','iSalePrice','iRent','iCostPct'].forEach(id=>{
   el[id].addEventListener('input', ()=>{ if(id==='iBuyPrice') syncSaleSlider(); recalc(); });
 });
+el.iHasRent.addEventListener('change', recalc);   // チェックボックスは change で確実に発火
 el.iBuyOverride.addEventListener('change', ()=>{
   if(el.iBuyOverride.checked){
     const st = readInputs();

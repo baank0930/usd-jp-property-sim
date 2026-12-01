@@ -112,7 +112,13 @@ with st.sidebar:
     buy_date = st.date_input("購入日 (2000年以降)", value=date(2012, 6, 1),
                              min_value=date(2000, 1, 1), max_value=date(2050, 12, 31))
     buy_man = st.number_input("物件価格 (万円)", min_value=1, value=5000, step=100)
-    rent_man = st.number_input("年間家賃 グロス (万円)", min_value=0, value=280, step=10)
+    has_rent = st.radio(
+        "賃貸収入", ["あり (賃貸運用)", "なし (物件単体)"], horizontal=True, index=0,
+        help="「なし」は家賃収入0として、値上がり益と為替のみで物件単体を評価します") == "あり (賃貸運用)"
+    if has_rent:
+        rent_man = st.number_input("年間家賃 グロス (万円)", min_value=0, value=280, step=10)
+    else:
+        rent_man = 0
     cost_pct = st.number_input("購入諸費用 (%)", min_value=0.0, max_value=30.0,
                                value=7.0, step=0.5,
                                help="仲介手数料・登記・不動産取得税等の合計目安")
@@ -181,32 +187,44 @@ st.markdown("# 🏠 ドル建て投資家の日本不動産シミュレーター
 st.caption("「円では儲かったのに、ドルでは…?」— 購入時のレートで買い、売る時のレートで換算します。")
 
 hold_y, hold_m = divmod(R["nMonths"], 12)
-st.caption(f"保有期間: **{hold_y}年{hold_m}ヶ月** ({R['nMonths']}ヶ月) ・ 売却時為替: **{sell_rate:.2f}円** ({fx_src})")
+mode_note = "" if has_rent else " ・ 評価: **物件単体 (家賃なし)**"
+st.caption(f"保有期間: **{hold_y}年{hold_m}ヶ月** ({R['nMonths']}ヶ月) ・ 売却時為替: **{sell_rate:.2f}円** ({fx_src}){mode_note}")
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("💵 結局ドルでいくら?", usd_pl(R["plUSD"]), f"投資額比 {pct_s(R['plUSDPct'])}")
 c2.metric("IRR (ドル・年率)", irr_s(sc.annualize(R["irrUSD"])),
           f"円建て {irr_s(sc.annualize(R['irrJPY']))}", delta_color="off")
-c3.metric("累計家賃 (ドル)", "+" + usd_abs(R["rentUSD"]),
-          f"円建て {jpy(R['rentJPY'])}", delta_color="off")
+if has_rent:
+    c3.metric("累計家賃 (ドル)", "+" + usd_abs(R["rentUSD"]),
+              f"円建て {jpy(R['rentJPY'])}", delta_color="off")
+else:
+    c3.metric("評価方式", "物件単体", "家賃収入を含めない", delta_color="off")
 c4.metric("投資総額 (ドル)", usd_abs(R["investedUSD"]),
           f"諸費用込み {jpy(R['investedJPY'])}", delta_color="off")
 
 d1, d2 = st.columns(2)
+breakdown = f"為替 {usd_pl(R['fxPL'])} / 価格 {usd_pl(R['pricePL'])}"
+if has_rent:
+    breakdown += f" / 家賃 +{usd_abs(R['rentUSD'])}"
 d1.metric("🇺🇸 ドル建ての損益",
-          f"{usd_pl(R['plUSD'])} ({pct_s(R['plUSDPct'])})",
-          f"為替 {usd_pl(R['fxPL'])} / 価格 {usd_pl(R['pricePL'])} / 家賃 +{usd_abs(R['rentUSD'])}",
-          delta_color="off")
+          f"{usd_pl(R['plUSD'])} ({pct_s(R['plUSDPct'])})", breakdown, delta_color="off")
 d2.metric("🇯🇵 円建ての損益 (参考)",
           f"{jpy(R['plJPY'])} ({pct_s(R['plJPYPct'])})",
           "同じ取引を円のみで評価した場合", delta_color="off")
 
 # 内訳ウォーターフォール
+if has_rent:
+    wf_measure = ["relative", "relative", "relative", "total"]
+    wf_x = ["為替の影響", "価格・売却損益", "家賃収入", "ドル損益 合計"]
+    wf_y = [R["fxPL"], R["pricePL"], R["rentUSD"]]
+    wf_text = [usd_pl(R["fxPL"]), usd_pl(R["pricePL"]), "+" + usd_abs(R["rentUSD"]), usd_pl(R["plUSD"])]
+else:
+    wf_measure = ["relative", "relative", "total"]
+    wf_x = ["為替の影響", "価格・売却損益", "ドル損益 合計"]
+    wf_y = [R["fxPL"], R["pricePL"]]
+    wf_text = [usd_pl(R["fxPL"]), usd_pl(R["pricePL"]), usd_pl(R["plUSD"])]
 wf = go.Figure(go.Waterfall(
-    measure=["relative", "relative", "relative", "total"],
-    x=["為替の影響", "価格・売却損益", "家賃収入", "ドル損益 合計"],
-    y=[R["fxPL"], R["pricePL"], R["rentUSD"]],
-    text=[usd_pl(R["fxPL"]), usd_pl(R["pricePL"]), "+" + usd_abs(R["rentUSD"]), usd_pl(R["plUSD"])],
+    measure=wf_measure, x=wf_x, y=wf_y, text=wf_text,
     textposition="outside",
     decreasing_marker_color=CLARET, increasing_marker_color=TEAL, totals_marker_color=OXFORD,
     connector_line_color=GRAY,
@@ -243,7 +261,6 @@ rows = [
     ("購入価格", P["buyPriceJPY"], P["buyPriceJPY"] / P["buyRate"], f"レート {P['buyRate']:.2f}円"),
     ("購入諸費用", R["costsJPY"], R["costsJPY"] / P["buyRate"], f"{P['costPct']:g}% (仲介・登記・取得税等)"),
     ("投資総額", R["investedJPY"], R["investedUSD"], "購入時レートで換算"),
-    ("家賃収入 (グロス)", R["rentJPY"], R["rentUSD"], f"{R['nMonths']}ヶ月 × 月額{jpy(R['rentM'])}・受取月レート換算"),
     ("売却価格", P["salePriceJPY"], P["salePriceJPY"] / P["sellRate"], f"レート {P['sellRate']:.2f}円"),
     ("売却仲介手数料", -R["brokJPY"], -R["brokJPY"] / P["sellRate"], "代金×3%+6万円×1.1"),
     ("譲渡所得税等", -R["taxJPY"], -R["taxJPY"] / P["sellRate"],
@@ -252,6 +269,9 @@ rows = [
     ("ドル建て損益", None, R["plUSD"], f"IRR 年率 {irr_s(sc.annualize(R['irrUSD']))}"),
     ("円建て損益", R["plJPY"], None, f"IRR 年率 {irr_s(sc.annualize(R['irrJPY']))}"),
 ]
+if has_rent:
+    rows.insert(3, ("家賃収入 (グロス)", R["rentJPY"], R["rentUSD"],
+                    f"{R['nMonths']}ヶ月 × 月額{jpy(R['rentM'])}・受取月レート換算"))
 df = pd.DataFrame(
     [[lbl, "—" if j is None else jpy(j), "—" if u is None else usd_pl(u), note]
      for lbl, j, u, note in rows],
@@ -262,7 +282,8 @@ st.dataframe(df, hide_index=True, width="stretch")
 # ================= ブレークイーブン分析 =================
 st.subheader("⚖ ブレークイーブン分析 — 将来の為替×価格の損益分岐点")
 st.caption("簡素推測: 売却予定日を固定し、ドル損益がゼロになる境界を計算。"
-           "過去分の家賃は実績レートで確定済み、未来分は想定レートで換算します。")
+           "過去分の家賃は実績レートで確定済み、未来分は想定レートで換算します。"
+           + ("" if has_rent else " **現在は家賃なし(物件単体)の分岐点です。**"))
 
 bc1, bc2 = st.columns([1, 2])
 default_be = max(ss["be_date"], buy_date + timedelta(days=1))
@@ -281,8 +302,9 @@ elif ctx["denom"] <= 0:
     st.success("✅ **常に黒字** — 確定済み家賃 (ドル) が投資額を上回り、損益分岐点は存在しません。")
 else:
     be_y, be_m = divmod(ctx["nB"], 12)
-    st.caption(f"保有: **{be_y}年{be_m}ヶ月** ({ctx['nB']}ヶ月・うち未来分 {ctx['futM']}ヶ月) ・ "
-               f"確定家賃 {usd_abs(ctx['rentUSDh'])} / 未来家賃 {jpy(ctx['rentJPYf'])}")
+    rent_info = (f" ・ 確定家賃 {usd_abs(ctx['rentUSDh'])} / 未来家賃 {jpy(ctx['rentJPYf'])}"
+                 if has_rent else "")
+    st.caption(f"保有: **{be_y}年{be_m}ヶ月** ({ctx['nB']}ヶ月・うち未来分 {ctx['futM']}ヶ月)" + rent_info)
 
     r_be = ctx["beRate"](P["salePriceJPY"])
     p_be = ctx["bePrice"](P["sellRate"])
@@ -395,4 +417,5 @@ st.plotly_chart(hfig, width="stretch", config={"displayModeBar": False})
 st.divider()
 st.caption("為替: ECB参考レート由来の月次平均を補間。起動時に最新レートを取得できれば優先使用。 | "
            "税・経費は簡易: 仲介=代金×3%+6万×1.1、譲渡税=長期20.315%/短期39.63% (償却未考慮で保守側)。 | "
-           "家賃はグロス額。IRRは現金購入(ローン考慮外)。 | 未来の日付は想定入力であり、実際のレート・価格を保証しません。")
+           "家賃はグロス額。IRRは現金購入(ローン考慮外)。 | 賃貸なし(物件単体)モードは家賃収入0で評価します。 | "
+           "未来の日付は想定入力であり、実際のレート・価格を保証しません。")

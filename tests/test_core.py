@@ -70,6 +70,23 @@ def test_breakeven_consistency():
     assert 30_000_000 < p < 70_000_000
 
 
+def test_object_only_mode():
+    """賃貸なし (物件単体) モード: 家賃0で計算"""
+    p = _default_params(annualRentJPY=0)
+    r = sc.calc(p)
+    assert r["rentUSD"] == 0 and r["rentJPY"] == 0
+    # 内訳 = 為替 + 価格 のみ
+    assert approx(r["fxPL"] + r["pricePL"], r["plUSD"], 1)
+    # BE も家賃なしの分岐点になる
+    ctx = sc.be_context(p, "2026-11-30")
+    rate0 = p["sellRate"]
+    p0 = ctx["bePrice"](rate0)
+    assert approx(ctx["plUSD"](p0, rate0), 0.0, 1.0)
+    # 家賃ありより分岐価格が高い (家賃の分だけ黒字になりにくい)
+    p_rent = sc.be_context(_default_params(), "2026-11-30")["bePrice"](rate0)
+    assert p0 > p_rent
+
+
 def test_breakeven_always_positive():
     ctx = sc.be_context(_default_params(annualRentJPY=50_000_000), "2026-11-30")
     assert ctx["denom"] <= 0
